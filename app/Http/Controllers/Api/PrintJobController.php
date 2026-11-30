@@ -157,6 +157,9 @@ class PrintJobController extends Controller
                             'notes' =>
                                 $order->notes,
 
+                            'total' =>
+                                $order->total_amount,
+
                             'items' =>
                                 $printItems,
                         ],
