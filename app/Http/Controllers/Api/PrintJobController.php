@@ -113,7 +113,6 @@ class PrintJobController extends Controller
                         })
                         ->filter()
                         ->values();
-
                     return [
                         'id' =>
                             $job->id,
@@ -242,7 +241,7 @@ class PrintJobController extends Controller
                                     )->resolve()
                             )
                             ->values(),
-                };
+                ];
             })
             ->filter()
             ->values()
