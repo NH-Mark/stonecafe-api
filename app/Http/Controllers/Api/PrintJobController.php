@@ -242,7 +242,7 @@ class PrintJobController extends Controller
                                     )->resolve()
                             )
                             ->values(),
-                ];
+                };
             })
             ->filter()
             ->values()

@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Location;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
 
 
 class LocationService
@@ -11,8 +13,7 @@ class LocationService
 
     public function create(array $data): Location
     {
-
-        return Location::create([
+        $location = Location::create([
 
             'name' => $data['name'],
 
@@ -25,6 +26,31 @@ class LocationService
             'status' => $data['status'] ?? true,
 
         ]);
+
+
+        foreach (MenuItem::query()->select(['id', 'active'])->cursor() as $menuItem) {
+
+            $menuItem->locations()->syncWithoutDetaching([
+
+                $location->id => ['active' => (bool) $menuItem->active],
+
+            ]);
+
+        }
+
+
+        foreach (MenuCategory::query()->select(['id', 'active'])->cursor() as $category) {
+
+            $category->locations()->syncWithoutDetaching([
+
+                $location->id => ['active' => (bool) $category->active],
+
+            ]);
+
+        }
+
+
+        return $location;
 
     }
 
