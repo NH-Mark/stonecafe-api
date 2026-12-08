@@ -1204,10 +1204,11 @@ class SalesDashboardService
             ->orderByDesc('qty')
             ->get()
             ->map(function ($item) {
-                $sales = (float) $item->sales;
+                $grossSales = (float) $item->sales;
                 $cogs = (float) $item->cogs;
                 $totalDiscount = (float) $item->total_discount;
-                $grossTotal = $sales + $totalDiscount;
+                $sales = $grossSales - $totalDiscount;
+                $grossTotal = $grossSales;
                 $profit = $sales - $cogs;
                 $grossProfit = $grossTotal - $cogs;
 
