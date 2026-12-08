@@ -1089,6 +1089,19 @@ class SalesDashboardService
             ->selectRaw('order_item_id, SUM(amount) as item_discount')
             ->groupBy('order_item_id');
 
+        $orderItemGrossTotals = DB::table('order_items')
+            ->leftJoinSub($modifierTotals, 'modifier_totals', function ($join) {
+                $join->on('modifier_totals.order_item_id', '=', 'order_items.id');
+            })
+            ->selectRaw('
+                order_items.order_id,
+                SUM(
+                    order_items.quantity * order_items.unit_price +
+                    COALESCE(modifier_totals.modifier_total, 0)
+                ) as order_items_gross_total
+            ')
+            ->groupBy('order_items.order_id');
+
         $payments = $this->paymentAllocationQuery(
             $request,
             $from,
@@ -1112,6 +1125,9 @@ class SalesDashboardService
             })
             ->leftJoinSub($itemDiscounts, 'item_discounts_total', function ($join) {
                 $join->on('item_discounts_total.order_item_id', '=', 'order_items.id');
+            })
+            ->leftJoinSub($orderItemGrossTotals, 'order_item_gross_totals', function ($join) {
+                $join->on('order_item_gross_totals.order_id', '=', 'orders.id');
             })
             ->joinSub($payments, 'payment_totals', function ($join) {
                 $join->on('payment_totals.order_id', '=', 'orders.id');
@@ -1177,19 +1193,17 @@ class SalesDashboardService
                     THEN (
                         (
                             COALESCE(order_discounts_total.order_discount, 0) *
-                            (
-                                (
+                            CASE
+                                WHEN COALESCE(order_item_gross_totals.order_items_gross_total, 0) > 0
+                                THEN (
                                     order_items.quantity * order_items.unit_price +
                                     COALESCE(modifier_totals.modifier_total, 0)
-                                ) /
-                                orders.total_amount
-                            )
+                                ) / order_item_gross_totals.order_items_gross_total
+                                ELSE 0
+                            END
                         ) +
                         COALESCE(item_discounts_total.item_discount, 0)
-                    ) * LEAST(
-                        payment_totals.paid_amount / orders.total_amount,
-                        1
-                    )
+                    ) * (payment_totals.paid_amount / orders.total_amount)
                     ELSE 0
                 END
             ) as total_discount
