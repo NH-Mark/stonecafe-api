@@ -1068,6 +1068,27 @@ class SalesDashboardService
         Carbon $from,
         Carbon $to
     ): array {
+        $modifierTotals = DB::table('order_item_modifiers')
+            ->join(
+                'modifiers',
+                'modifiers.id',
+                '=',
+                'order_item_modifiers.modifier_id'
+            )
+            ->selectRaw('
+                order_item_modifiers.order_item_id,
+                SUM(order_item_modifiers.quantity * modifiers.price) as modifier_total
+            ')
+            ->groupBy('order_item_modifiers.order_item_id');
+
+        $orderDiscounts = DB::table('order_discounts')
+            ->selectRaw('order_id, SUM(amount) as order_discount')
+            ->groupBy('order_id');
+
+        $itemDiscounts = DB::table('order_item_discounts')
+            ->selectRaw('order_item_id, SUM(amount) as item_discount')
+            ->groupBy('order_item_id');
+
         $payments = $this->paymentAllocationQuery(
             $request,
             $from,
@@ -1083,6 +1104,15 @@ class SalesDashboardService
                 '=',
                 'menu_items.menu_category_id'
             )
+            ->leftJoinSub($modifierTotals, 'modifier_totals', function ($join) {
+                $join->on('modifier_totals.order_item_id', '=', 'order_items.id');
+            })
+            ->leftJoinSub($orderDiscounts, 'order_discounts_total', function ($join) {
+                $join->on('order_discounts_total.order_id', '=', 'orders.id');
+            })
+            ->leftJoinSub($itemDiscounts, 'item_discounts_total', function ($join) {
+                $join->on('item_discounts_total.order_item_id', '=', 'order_items.id');
+            })
             ->joinSub($payments, 'payment_totals', function ($join) {
                 $join->on('payment_totals.order_id', '=', 'orders.id');
             });
@@ -1115,7 +1145,10 @@ class SalesDashboardService
             ) as qty,
 
             SUM(
-                order_items.quantity * order_items.unit_price *
+                (
+                    order_items.quantity * order_items.unit_price +
+                    COALESCE(modifier_totals.modifier_total, 0)
+                ) *
                 CASE
                     WHEN orders.total_amount > 0
                     THEN LEAST(
@@ -1137,6 +1170,29 @@ class SalesDashboardService
                     ELSE 0
                 END
             ) as cogs
+
+            ,SUM(
+                CASE
+                    WHEN orders.total_amount > 0
+                    THEN (
+                        (
+                            COALESCE(order_discounts_total.order_discount, 0) *
+                            (
+                                (
+                                    order_items.quantity * order_items.unit_price +
+                                    COALESCE(modifier_totals.modifier_total, 0)
+                                ) /
+                                orders.total_amount
+                            )
+                        ) +
+                        COALESCE(item_discounts_total.item_discount, 0)
+                    ) * LEAST(
+                        payment_totals.paid_amount / orders.total_amount,
+                        1
+                    )
+                    ELSE 0
+                END
+            ) as total_discount
         ")
             ->groupBy(
                 'menu_items.id',
@@ -1150,7 +1206,10 @@ class SalesDashboardService
             ->map(function ($item) {
                 $sales = (float) $item->sales;
                 $cogs = (float) $item->cogs;
+                $totalDiscount = (float) $item->total_discount;
+                $grossTotal = $sales + $totalDiscount;
                 $profit = $sales - $cogs;
+                $grossProfit = $grossTotal - $cogs;
 
                 return [
                     'menu_item_id' => (int) $item->menu_item_id,
@@ -1161,8 +1220,12 @@ class SalesDashboardService
                         : null,
                     'category_name' => $item->category_name,
                     'qty' => round((float) $item->qty, 2),
+                    'total_amount' => round($sales, 2),
                     'sales' => round($sales, 2),
+                    'total_discount' => round($totalDiscount, 2),
+                    'gross_total' => round($grossTotal, 2),
                     'cogs' => round($cogs, 2),
+                    'gross_profit' => round($grossProfit, 2),
                     'profitability' => [
                         'percentage' => $sales > 0
                             ? round(($profit / $sales) * 100, 2)
