@@ -565,10 +565,7 @@ class SalesDashboardService
                 order_items.quantity * menu_items.cost_price *
                 CASE
                     WHEN orders.total_amount > 0
-                    THEN LEAST(
-                        payment_totals.paid_amount / orders.total_amount,
-                        1
-                    )
+                    THEN payment_totals.paid_amount / orders.total_amount
                     ELSE 0
                 END
             ) as cogs
@@ -1199,10 +1196,7 @@ class SalesDashboardService
                 order_items.quantity * menu_items.cost_price *
                 CASE
                     WHEN orders.total_amount > 0
-                    THEN LEAST(
-                        payment_totals.paid_amount / orders.total_amount,
-                        1
-                    )
+                    THEN payment_totals.paid_amount / orders.total_amount
                     ELSE 0
                 END
             ) as cogs
