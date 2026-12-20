@@ -59,6 +59,25 @@ class CustomerOrderController extends Controller
                 'numeric',
                 'min:0',
             ],
+            'discount_amount' => [
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
+            'discounts' => [
+                'sometimes',
+                'array',
+            ],
+            'discounts.*.discount_id' => [
+                'required',
+                'integer',
+                'exists:discounts,id',
+            ],
+            'discounts.*.amount' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
             'tax_amount' => [
                 'nullable',
                 'numeric',

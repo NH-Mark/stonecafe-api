@@ -184,6 +184,9 @@ class CustomerOrderService
                 'subtotal' =>
                     $data['subtotal'],
 
+                'discount_amount' =>
+                    $data['discount_amount'] ?? 0,
+
                 'tax_amount' =>
                     $data['tax_amount']
                     ?? $data['vat']
@@ -233,6 +236,13 @@ class CustomerOrderService
                 Order::create(
                     $orderData
                 );
+
+            foreach ($data['discounts'] ?? [] as $discount) {
+                $order->discounts()->create([
+                    'discount_id' => $discount['discount_id'],
+                    'amount' => $discount['amount'],
+                ]);
+            }
 
 
             /*
@@ -350,6 +360,8 @@ class CustomerOrderService
                 'items.menuItem',
 
                 'items.modifiers.modifier',
+
+                'discounts',
 
                 'customer',
 
