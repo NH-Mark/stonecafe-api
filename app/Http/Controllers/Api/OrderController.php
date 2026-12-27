@@ -504,6 +504,12 @@ class OrderController extends Controller
                     ->findOrFail(
                         $request->dining_session_id
                     );
+
+                if (!in_array($diningSession->status, ['open', 'billing'], true)) {
+                    throw ValidationException::withMessages([
+                        'dining_session_id' => 'Cannot add an order to a closed dining session.',
+                    ]);
+                }
             }
 
             $orderTypeId = $request->order_type;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\DiningSession;
+use App\Models\Order;
 use App\Models\RestaurantTable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -461,6 +462,44 @@ class DiningSessionController extends Controller
             'data' =>
             $updatedSession,
         ]);
+    }
+
+    public function close(DiningSession $diningSession): JsonResponse
+    {
+        return DB::transaction(function () use ($diningSession) {
+            $session = DiningSession::query()
+                ->lockForUpdate()
+                ->findOrFail($diningSession->id);
+
+            if ($session->status === 'closed') {
+                return response()->json(['message' => 'Dining session is already closed.']);
+            }
+
+            if (!in_array($session->status, ['open', 'billing'], true)) {
+                return response()->json(['message' => 'This dining session cannot be closed.'], 422);
+            }
+
+            $hasUnpaidOrders = $session->orders()
+                ->where('status', '!=', Order::STATUS_CANCELLED)
+                ->where(function ($query) {
+                    $query->where('payment_status', '!=', 'paid')
+                        ->orWhereNull('payment_status');
+                })
+                ->exists();
+
+            if ($hasUnpaidOrders) {
+                return response()->json([
+                    'message' => 'Cannot close the session while it has unpaid orders.',
+                ], 422);
+            }
+
+            $session->update([
+                'status' => 'closed',
+                'closed_at' => now(),
+            ]);
+
+            return response()->json(['message' => 'Dining session closed successfully.']);
+        });
     }
 
     public function destroy(DiningSession $diningSession): JsonResponse

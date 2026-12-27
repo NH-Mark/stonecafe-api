@@ -209,6 +209,10 @@ Route::middleware('auth:sanctum')->group(function () {
         [DiningSessionController::class, 'destroy']
     );
     Route::post(
+        '/pos/dining-sessions/{diningSession}/close',
+        [DiningSessionController::class, 'close']
+    );
+    Route::post(
         '/orders/{order}/items',
         [OrderController::class, 'addItems']
     );
